@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="navbar">
+        <a class="logo" href="admin.html">🚇 Namma <span>Metro</span> Admin</a>
+        <nav>
+            <a href="#" onclick="showTab('stats')">Stats</a>
+            <a href="#" onclick="showTab('users')">Users</a>
+            <a href="#" onclick="showTab('tickets')">Tickets</a>
+            <a href="#" onclick="showTab('trains')">Trains</a>
+            <a href="#" onclick="logout()">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+
+        <!-- Stats Tab -->
+        <div id="tab-stats">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="value" id="stat-passengers">—</div>
+                    <div class="label">Total Passengers</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="stat-tickets">—</div>
+                    <div class="label">Total Tickets</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="stat-ticket-rev">—</div>
+                    <div class="label">Ticket Revenue</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="stat-recharge-rev">—</div>
+                    <div class="label">Recharge Revenue</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="stat-trains">—</div>
+                    <div class="label">Active Trains</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="stat-stations">—</div>
+                    <div class="label">Total Stations</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="tab-users" style="display:none;">
+            <div class="card">
+                <h2>All Users</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Role</th>
+                            <th>Joined</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-body">
+                        <tr><td colspan="7" style="text-align:center;color:#777;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tickets Tab -->
+        <div id="tab-tickets" style="display:none;">
+            <div class="card">
+                <h2>All Tickets</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Passenger</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Fare</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tickets-body">
+                        <tr><td colspan="8" style="text-align:center;color:#777;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Trains Tab -->
+        <div id="tab-trains" style="display:none;">
+            <div class="card">
+                <h2>All Trains</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Train</th>
+                            <th>Line</th>
+                            <th>Current Station</th>
+                            <th>Next Station</th>
+                            <th>Direction</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trains-body">
+                        <tr><td colspan="7" style="text-align:center;color:#777;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const API   = 'http://127.0.0.1:5001/api';
+        const token = localStorage.getItem('metro_token');
+        const user  = JSON.parse(localStorage.getItem('metro_user') || '{}');
+
+        if (!token)            window.location.href = 'login.html';
+        if (user.role !== 'admin') window.location.href = 'index.html';
+
+        function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+        function headers() {
+            return {
+                'Content-Type':  'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+        }
+
+        function showTab(name) {
+            ['stats', 'users', 'tickets', 'trains'].forEach(t => {
+                document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+            });
+
+            if (name === 'stats')   loadStats();
+            if (name === 'users')   loadUsers();
+            if (name === 'tickets') loadTickets();
+            if (name === 'trains')  loadTrains();
+        }
+
+        async function loadStats() {
+            const res  = await fetch(`${API}/admin/stats`, { headers: headers() });
+            const data = await res.json();
+
+            document.getElementById('stat-passengers').textContent   = data.total_passengers;
+            document.getElementById('stat-tickets').textContent      = data.total_tickets;
+            document.getElementById('stat-ticket-rev').textContent   = '₹' + parseFloat(data.ticket_revenue).toFixed(2);
+            document.getElementById('stat-recharge-rev').textContent = '₹' + parseFloat(data.recharge_revenue).toFixed(2);
+            document.getElementById('stat-trains').textContent       = data.active_trains;
+            document.getElementById('stat-stations').textContent     = data.total_stations;
+        }
+
+        async function loadUsers() {
+            const res   = await fetch(`${API}/admin/users`, { headers: headers() });
+            const data  = await res.json();
+            const tbody = document.getElementById('users-body');
+
+            tbody.innerHTML = data.map(u => `
+                <tr>
+                    <td>${u.id}</td>
+                    <td>${u.f_name}</td>
+                    <td>${u.email}</td>
+                    <td>${u.phone || '—'}</td>
+                    <td><span class="badge ${u.role === 'admin' ? 'badge-purple' : 'badge-green'}">${u.role}</span></td>
+                    <td>${new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                    <td>
+                        ${u.role !== 'admin'
+                            ? `<button class="btn btn-danger" style="padding:4px 12px;font-size:12px;" onclick="deleteUser(${u.id})">Delete</button>`
+                            : '—'
+                        }
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function loadTickets() {
+            const res   = await fetch(`${API}/admin/tickets`, { headers: headers() });
+            const data  = await res.json();
+            const tbody = document.getElementById('tickets-body');
+
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td>${t.id}</td>
+                    <td>${t.f_name}</td>
+                    <td>${t.source_station}</td>
+                    <td>${t.dest_station}</td>
+                    <td>₹${parseFloat(t.fare).toFixed(2)}</td>
+                    <td>${t.payment_method}</td>
+                    <td>
+                        <span class="badge ${
+                            t.status === 'booked'    ? 'badge-green' :
+                            t.status === 'used'      ? 'badge-purple' :
+                            'badge-red'
+                        }">${t.status}</span>
+                    </td>
+                    <td>${new Date(t.booked_at).toLocaleDateString('en-IN')}</td>
+                </tr>
+            `).join('');
+        }
+
+        async function loadTrains() {
+            const res   = await fetch(`${API}/admin/trains`, { headers: headers() });
+            const data  = await res.json();
+            const tbody = document.getElementById('trains-body');
+
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td><strong>${t.train_number}</strong></td>
+                    <td><span class="badge ${t.line === 'Purple' ? 'badge-purple' : 'badge-green'}">${t.line}</span></td>
+                    <td>${t.current_station || '—'}</td>
+                    <td>${t.next_station || '—'}</td>
+                    <td>${t.direction}</td>
+                    <td><span class="badge ${
+                        t.status === 'active'      ? 'badge-green' :
+                        t.status === 'maintenance' ? 'badge-red' :
+                        'badge-gray'
+                    }">${t.status}</span></td>
+                    <td>
+                        <select onchange="updateTrainStatus(${t.id}, this.value)" style="padding:4px 8px; border-radius:6px; border:1px solid #ddd; font-size:13px;">
+                            <option ${t.status === 'active'      ? 'selected' : ''} value="active">Active</option>
+                            <option ${t.status === 'inactive'    ? 'selected' : ''} value="inactive">Inactive</option>
+                            <option ${t.status === 'maintenance' ? 'selected' : ''} value="maintenance">Maintenance</option>
+                        </select>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function deleteUser(id) {
+            if (!confirm('Delete this user?')) return;
+            const res  = await fetch(`${API}/admin/users/${id}`, {
+                method:  'DELETE',
+                headers: headers()
+            });
+            const data = await res.json();
+            alert(data.message);
+            loadUsers();
+        }
+
+        async function updateTrainStatus(id, status) {
+            const res  = await fetch(`${API}/admin/trains/${id}/status`, {
+                method:  'PATCH',
+                headers: headers(),
+                body:    JSON.stringify({ status })
+            });
+            const data = await res.json();
+            alert(data.message);
+        }
+
+        // Load stats by default
+        loadStats();
+    </script>
+
+</body>
+</html>

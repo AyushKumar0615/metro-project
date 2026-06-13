@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Ticket — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="navbar">
+        <a class="logo" href="index.html">🚇 Namma <span>Metro</span></a>
+        <nav>
+            <a href="book.html">Book Ticket</a>
+            <a href="smartcard.html">Smart Card</a>
+            <a href="tracking.html">Live Trains</a>
+            <a href="occupancy.html">Occupancy</a>
+            <a href="routes.html">Routes</a>
+            <a href="#" onclick="logout()">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+
+        <div class="card">
+            <h2>Book a Ticket</h2>
+            <div id="alert"></div>
+
+            <div class="form-group">
+                <label>From Station</label>
+                <select id="from-station">
+                    <option value="">Select source station</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>To Station</label>
+                <select id="to-station">
+                    <option value="">Select destination station</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Passengers</label>
+                <select id="passenger-count">
+                    <option value="1">1 Passenger</option>
+                    <option value="2">2 Passengers</option>
+                    <option value="3">3 Passengers</option>
+                    <option value="4">4 Passengers</option>
+                    <option value="5">5 Passengers</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Payment Method</label>
+                <select id="payment-method">
+                    <option value="smart_card">Smart Card</option>
+                    <option value="online">Online</option>
+                </select>
+            </div>
+
+            <button class="btn btn-purple" onclick="checkRoute()">Check Route & Fare</button>
+        </div>
+
+        <div class="card" id="route-card" style="display:none;">
+            <h2>Route Details</h2>
+            <div id="route-info"></div>
+            <div style="margin-top:16px;">
+                <button class="btn btn-green" onclick="bookTicket()">Confirm & Book</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>My Tickets</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Fare</th>
+                        <th>Passengers</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tickets-body">
+                    <tr><td colspan="7" style="text-align:center;color:#777;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        const API   = 'http://127.0.0.1:5001/api';
+        const token = localStorage.getItem('metro_token');
+        if (!token) window.location.href = 'login.html';
+
+        let routeData = null;
+
+        function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+        function headers() {
+            return {
+                'Content-Type':  'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+        }
+
+        function showAlert(msg, type) {
+            document.getElementById('alert').innerHTML =
+                `<div class="alert alert-${type}">${msg}</div>`;
+        }
+
+        async function loadStations() {
+            const res  = await fetch(`${API}/stations`);
+            const data = await res.json();
+
+            const from = document.getElementById('from-station');
+            const to   = document.getElementById('to-station');
+
+            data.forEach(s => {
+                const opt1 = `<option value="${s.id}" data-code="${s.s_code}">${s.line} — ${s.s_name}</option>`;
+                from.innerHTML += opt1;
+                to.innerHTML   += opt1;
+            });
+        }
+
+        async function checkRoute() {
+            const fromEl = document.getElementById('from-station');
+            const toEl   = document.getElementById('to-station');
+
+            const fromCode = fromEl.options[fromEl.selectedIndex]?.dataset.code;
+            const toCode   = toEl.options[toEl.selectedIndex]?.dataset.code;
+
+            if (!fromCode || !toCode)
+                return showAlert('Please select both stations', 'error');
+
+            if (fromCode === toCode)
+                return showAlert('Source and destination cannot be the same', 'error');
+
+            const passengers = document.getElementById('passenger-count').value;
+
+            const res  = await fetch(`${API}/stations/route?from=${fromCode}&to=${toCode}`);
+            routeData  = await res.json();
+
+            const totalFare = routeData.fare * parseInt(passengers);
+
+            document.getElementById('route-info').innerHTML = `
+                <table>
+                    <tr><th>From</th><td>${routeData.from.s_name}</td></tr>
+                    <tr><th>To</th><td>${routeData.to.s_name}</td></tr>
+                    <tr><th>Total Stops</th><td>${routeData.totalStops}</td></tr>
+                    <tr><th>Interchange</th><td>${routeData.requiresInterchange ? '✅ Via Majestic' : '❌ Not required'}</td></tr>
+                    <tr><th>Estimated Time</th><td>${routeData.estimatedTime}</td></tr>
+                    <tr><th>Fare per person</th><td>₹${routeData.fare}</td></tr>
+                    <tr><th>Passengers</th><td>${passengers}</td></tr>
+                    <tr><th>Total Fare</th><td><strong>₹${totalFare}</strong></td></tr>
+                </table>
+            `;
+
+            document.getElementById('route-card').style.display = 'block';
+            document.getElementById('alert').innerHTML = '';
+        }
+
+        async function bookTicket() {
+            const fromEl     = document.getElementById('from-station');
+            const toEl       = document.getElementById('to-station');
+            const passengers = document.getElementById('passenger-count').value;
+            const payment    = document.getElementById('payment-method').value;
+
+            const res = await fetch(`${API}/tickets/book`, {
+                method:  'POST',
+                headers: headers(),
+                body: JSON.stringify({
+                    source_stat_id:  parseInt(fromEl.value),
+                    dest_stat_id:    parseInt(toEl.value),
+                    passenger_count: parseInt(passengers),
+                    payment_method:  payment
+                })
+            });
+
+            const data = await res.json();
+
+            if (!res.ok)
+                return showAlert(data.message || 'Booking failed', 'error');
+
+            showAlert(`Ticket booked! ₹${data.fare} deducted.`, 'success');
+            document.getElementById('route-card').style.display = 'none';
+            loadTickets();
+        }
+
+        async function cancelTicket(id) {
+            if (!confirm('Cancel this ticket?')) return;
+
+            const res  = await fetch(`${API}/tickets/${id}/cancel`, {
+                method:  'PATCH',
+                headers: headers()
+            });
+            const data = await res.json();
+
+            alert(data.message);
+            loadTickets();
+        }
+
+        async function loadTickets() {
+            const res   = await fetch(`${API}/tickets/my`, { headers: headers() });
+            const data  = await res.json();
+            const tbody = document.getElementById('tickets-body');
+
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#777;">No tickets yet</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td>${t.source_station}</td>
+                    <td>${t.dest_station}</td>
+                    <td>₹${parseFloat(t.fare).toFixed(2)}</td>
+                    <td>${t.passenger_count}</td>
+                    <td>${new Date(t.booked_at).toLocaleDateString('en-IN')}</td>
+                    <td>
+                        <span class="badge ${
+                            t.status === 'booked'    ? 'badge-green' :
+                            t.status === 'used'      ? 'badge-purple' :
+                            'badge-red'
+                        }">${t.status}</span>
+                    </td>
+                    <td>
+                        ${t.status === 'booked'
+                            ? `<button class="btn btn-danger" style="padding:4px 12px;font-size:12px;" onclick="cancelTicket(${t.id})">Cancel</button>`
+                            : '—'
+                        }
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        loadStations();
+        loadTickets();
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Trains — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="navbar">
+        <a class="logo" href="index.html">🚇 Namma <span>Metro</span></a>
+        <nav>
+            <a href="book.html">Book Ticket</a>
+            <a href="smartcard.html">Smart Card</a>
+            <a href="tracking.html">Live Trains</a>
+            <a href="occupancy.html">Occupancy</a>
+            <a href="routes.html">Routes</a>
+            <a href="#" onclick="logout()">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+
+        <div class="card">
+            <h2>🟢 Live Train Tracking</h2>
+            <p style="color:#777; font-size:13px;">Auto-refreshes every 5 sec</p>
+        </div>
+
+        <div id="trains-container">
+            <p style="text-align:center; color:#777;">Loading trains...</p>
+        </div>
+
+    </div>
+
+    <script>
+        const API   = 'http://127.0.0.1:5001/api';
+        const token = localStorage.getItem('metro_token');
+        if (!token) window.location.href = 'login.html';
+
+        function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+        async function loadTrains() {
+            try {
+                const res  = await fetch(`${API}/trains/live`);
+                const data = await res.json();
+                const container = document.getElementById('trains-container');
+
+                if (!data.length) {
+                    container.innerHTML = '<p style="text-align:center;color:#777;">No active trains</p>';
+                    return;
+                }
+
+                container.innerHTML = data.map(t => `
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <h2 style="margin:0;">${t.train_number}</h2>
+                            <span class="badge ${
+                                t.status === 'active'      ? 'badge-green' :
+                                t.status === 'maintenance' ? 'badge-red' :
+                                'badge-gray'
+                            }">${t.status}</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:14px;">
+                            <div>
+                                <div style="color:#777; font-size:12px;">Line</div>
+                                <div>
+                                    <span class="badge ${t.line === 'Purple' ? 'badge-purple' : 'badge-green'}">
+                                        ${t.line} Line
+                                    </span>
+                                </div>
+                            </div>
+                            <div>
+                                <div style="color:#777; font-size:12px;">Direction</div>
+                                <div>${t.direction === 'forward' ? '➡️ Forward' : '⬅️ Backward'}</div>
+                            </div>
+                            <div>
+                                <div style="color:#777; font-size:12px;">Current Station</div>
+                                <div><strong>${t.current_station || 'N/A'}</strong> (${t.current_code || '—'})</div>
+                            </div>
+                            <div>
+                                <div style="color:#777; font-size:12px;">Next Station</div>
+                                <div><strong>${t.next_station || 'N/A'}</strong> (${t.next_code || '—'})</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        loadTrains();
+        setInterval(loadTrains, 5000);
+    </script>
+
+</body>
+</html>

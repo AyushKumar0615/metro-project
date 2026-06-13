@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-box">
+            <h1>🚇 Namma Metro</h1>
+            <p>Login to your account</p>
+
+            <div id="alert"></div>
+
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="email" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="pass" placeholder="Enter your password">
+            </div>
+
+            <button class="btn btn-purple btn-full" onclick="login()">Login</button>
+
+            <div class="link">
+                Don't have an account? <a href="register.html">Register</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://127.0.0.1:5001/api';
+
+        // If already logged in redirect
+        if (localStorage.getItem('metro_token')) {
+            const user = JSON.parse(localStorage.getItem('metro_user'));
+            window.location.href = user.role === 'admin' ? 'admin.html' : 'index.html';
+        }
+
+        function showAlert(msg, type) {
+            document.getElementById('alert').innerHTML =
+                `<div class="alert alert-${type}">${msg}</div>`;
+        }
+
+        async function login() {
+            const email = document.getElementById('email').value.trim();
+            const pass  = document.getElementById('pass').value.trim();
+
+            if (!email || !pass)
+                return showAlert('Please fill in all fields', 'error');
+
+            try {
+                const res = await fetch(`${API}/auth/login`, {
+                    method:  'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body:    JSON.stringify({ email, pass })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok)
+                    return showAlert(data.message || 'Login failed', 'error');
+
+                localStorage.setItem('metro_token', data.token);
+                localStorage.setItem('metro_user',  JSON.stringify(data.user));
+
+                showAlert('Login successful! Redirecting...', 'success');
+
+                setTimeout(() => {
+                    window.location.href = data.user.role === 'admin' ? 'admin.html' : 'index.html';
+                }, 800);
+
+            } catch (err) {
+                showAlert('Server error. Make sure backend is running.', 'error');
+            }
+        }
+
+        // Allow Enter key to login
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') login();
+        });
+    </script>
+</body>
+</html>

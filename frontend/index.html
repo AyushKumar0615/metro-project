@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="navbar">
+        <a class="logo" href="index.html">🚇 Namma <span>Metro</span></a>
+        <nav>
+            <a href="book.html">Book Ticket</a>
+            <a href="smartcard.html">Smart Card</a>
+            <a href="tracking.html">Live Trains</a>
+            <a href="occupancy.html">Occupancy</a>
+            <a href="routes.html">Routes</a>
+            <a href="#" onclick="logout()">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="value" id="balance">₹0</div>
+                <div class="label">Smart Card Balance</div>
+            </div>
+            <div class="stat-card">
+                <div class="value" id="total-tickets">0</div>
+                <div class="label">Total Tickets</div>
+            </div>
+            <div class="stat-card">
+                <div class="value" id="active-tickets">0</div>
+                <div class="label">Active Tickets</div>
+            </div>
+            <div class="stat-card">
+                <div class="value" id="total-spent">₹0</div>
+                <div class="label">Total Spent</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Welcome, <span id="user-name"></span> 👋</h2>
+            <p style="color:#777; font-size:14px;">Card Number: <strong id="card-number"></strong></p>
+            <div style="margin-top:16px; display:flex; gap:12px;">
+                <a href="book.html"      class="btn btn-purple">Book Ticket</a>
+                <a href="smartcard.html" class="btn btn-green">Recharge Card</a>
+                <a href="tracking.html"  class="btn btn-purple">Live Trains</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Recent Tickets</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Fare</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tickets-body">
+                    <tr><td colspan="5" style="text-align:center; color:#777;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        const API = 'http://127.0.0.1:5001/api';
+
+        // Auth check
+        const token = localStorage.getItem('metro_token');
+        const user  = JSON.parse(localStorage.getItem('metro_user') || '{}');
+        if (!token) window.location.href = 'login.html';
+
+        // Redirect admin to admin page
+        if (user.role === 'admin') window.location.href = 'admin.html';
+
+        document.getElementById('user-name').textContent   = user.f_name || 'User';
+        document.getElementById('card-number').textContent = user.cardNumber || 'N/A';
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        function headers() {
+            return {
+                'Content-Type':  'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+        }
+
+        async function loadSmartCard() {
+            try {
+                const res  = await fetch(`${API}/smartcard/me`, { headers: headers() });
+                const data = await res.json();
+                document.getElementById('balance').textContent = '₹' + parseFloat(data.balance).toFixed(2);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadTickets() {
+            try {
+                const res   = await fetch(`${API}/tickets/my`, { headers: headers() });
+                const data  = await res.json();
+                const tbody = document.getElementById('tickets-body');
+
+                document.getElementById('total-tickets').textContent  = data.length;
+                document.getElementById('active-tickets').textContent = data.filter(t => t.status === 'booked').length;
+
+                const totalSpent = data.reduce((sum, t) => sum + parseFloat(t.fare), 0);
+                document.getElementById('total-spent').textContent = '₹' + totalSpent.toFixed(2);
+
+                if (!data.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#777;">No tickets yet</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.slice(0, 5).map(t => `
+                    <tr>
+                        <td>${t.source_station}</td>
+                        <td>${t.dest_station}</td>
+                        <td>₹${parseFloat(t.fare).toFixed(2)}</td>
+                        <td>${new Date(t.booked_at).toLocaleDateString('en-IN')}</td>
+                        <td>
+                            <span class="badge ${
+                                t.status === 'booked'    ? 'badge-green' :
+                                t.status === 'used'      ? 'badge-purple' :
+                                'badge-red'
+                            }">${t.status}</span>
+                        </td>
+                    </tr>
+                `).join('');
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        loadSmartCard();
+        loadTickets();
+    </script>
+
+</body>
+</html>

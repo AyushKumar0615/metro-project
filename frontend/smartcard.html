@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Card — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="navbar">
+        <a class="logo" href="index.html">🚇 Namma <span>Metro</span></a>
+        <nav>
+            <a href="book.html">Book Ticket</a>
+            <a href="smartcard.html">Smart Card</a>
+            <a href="tracking.html">Live Trains</a>
+            <a href="occupancy.html">Occupancy</a>
+            <a href="routes.html">Routes</a>
+            <a href="#" onclick="logout()">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+
+        <div class="card" style="background: linear-gradient(135deg, #6C3FC5, #1a1a2e); color:white;">
+            <h2 style="color:white;">🚇 Namma Metro Smart Card</h2>
+            <p style="opacity:0.7; margin-bottom:20px; font-size:14px;">Card Number: <strong id="card-number"></strong></p>
+            <div style="font-size:36px; font-weight:700;" id="balance">₹0.00</div>
+            <p style="opacity:0.7; font-size:13px; margin-top:4px;">Available Balance</p>
+        </div>
+
+        <div class="card">
+            <h2>Recharge Smart Card</h2>
+            <div id="alert"></div>
+
+            <div class="form-group">
+                <label>Amount (₹50 — ₹5000)</label>
+                <input type="number" id="amount" placeholder="Enter amount" min="50" max="5000">
+            </div>
+            <div class="form-group">
+                <label>Payment Method</label>
+                <select id="payment-method">
+                    <option value="UPI">UPI</option>
+                    <option value="card">Card</option>
+                    <option value="net_banking">Net Banking</option>
+                    <option value="wallet">Wallet</option>
+                </select>
+            </div>
+
+            <button class="btn btn-purple" onclick="recharge()">Recharge Now</button>
+        </div>
+
+        <div class="card">
+            <h2>Recharge History</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="recharge-body">
+                    <tr><td colspan="5" style="text-align:center;color:#777;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        const API   = 'http://127.0.0.1:5001/api';
+        const token = localStorage.getItem('metro_token');
+        if (!token) window.location.href = 'login.html';
+
+        function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+        function headers() {
+            return {
+                'Content-Type':  'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+        }
+
+        function showAlert(msg, type) {
+            document.getElementById('alert').innerHTML =
+                `<div class="alert alert-${type}">${msg}</div>`;
+        }
+
+        async function loadCard() {
+            const res  = await fetch(`${API}/smartcard/me`, { headers: headers() });
+            const data = await res.json();
+            document.getElementById('card-number').textContent = data.card_number;
+            document.getElementById('balance').textContent     = '₹' + parseFloat(data.balance).toFixed(2);
+        }
+
+        async function recharge() {
+            const amount  = document.getElementById('amount').value;
+            const method  = document.getElementById('payment-method').value;
+
+            if (!amount || amount < 50 || amount > 5000)
+                return showAlert('Amount must be between ₹50 and ₹5000', 'error');
+
+            const res  = await fetch(`${API}/smartcard/recharge`, {
+                method:  'POST',
+                headers: headers(),
+                body:    JSON.stringify({ amount: parseFloat(amount), payment_method: method })
+            });
+
+            const data = await res.json();
+
+            if (!res.ok)
+                return showAlert(data.message || 'Recharge failed', 'error');
+
+            showAlert(`Recharge successful! New balance: ₹${parseFloat(data.newBalance).toFixed(2)}`, 'success');
+            document.getElementById('amount').value = '';
+            loadCard();
+            loadHistory();
+        }
+
+        async function loadHistory() {
+            const res   = await fetch(`${API}/smartcard/recharges`, { headers: headers() });
+            const data  = await res.json();
+            const tbody = document.getElementById('recharge-body');
+
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#777;">No recharges yet</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(r => `
+                <tr>
+                    <td style="font-size:12px;">${r.txn_id || 'N/A'}</td>
+                    <td>₹${parseFloat(r.amount).toFixed(2)}</td>
+                    <td>${r.payment_method}</td>
+                    <td><span class="badge ${r.payment_status === 'success' ? 'badge-green' : 'badge-red'}">${r.payment_status}</span></td>
+                    <td>${new Date(r.recharged_at).toLocaleDateString('en-IN')}</td>
+                </tr>
+            `).join('');
+        }
+
+        loadCard();
+        loadHistory();
+    </script>
+
+</body>
+</html>

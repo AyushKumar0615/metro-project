@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register — Namma Metro</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-box">
+            <h1>🚇 Namma Metro</h1>
+            <p>Create your account</p>
+
+            <div id="alert"></div>
+
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="f_name" placeholder="Enter your full name">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="email" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label>Phone</label>
+                <input type="text" id="phone" placeholder="Enter your phone number">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="pass" placeholder="Create a password">
+            </div>
+
+            <button class="btn btn-purple btn-full" onclick="register()">Register</button>
+
+            <div class="link">
+                Already have an account? <a href="login.html">Login</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://127.0.0.1:5001/api';
+
+        function showAlert(msg, type) {
+            document.getElementById('alert').innerHTML =
+                `<div class="alert alert-${type}">${msg}</div>`;
+        }
+
+        async function register() {
+            const f_name = document.getElementById('f_name').value.trim();
+            const email  = document.getElementById('email').value.trim();
+            const phone  = document.getElementById('phone').value.trim();
+            const pass   = document.getElementById('pass').value.trim();
+
+            if (!f_name || !email || !pass)
+                return showAlert('Name, email and password are required', 'error');
+
+            try {
+                const res = await fetch(`${API}/auth/register`, {
+                    method:  'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body:    JSON.stringify({ f_name, email, phone, pass })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok)
+                    return showAlert(data.message || 'Registration failed', 'error');
+
+                localStorage.setItem('metro_token', data.token);
+                localStorage.setItem('metro_user',  JSON.stringify(data.user));
+
+                showAlert('Registered successfully! Redirecting...', 'success');
+
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 800);
+
+            } catch (err) {
+                showAlert('Server error. Make sure backend is running.', 'error');
+            }
+        }
+
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') register();
+        });
+    </script>
+</body>
+</html>
